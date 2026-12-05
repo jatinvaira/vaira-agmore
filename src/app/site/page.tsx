@@ -14,10 +14,17 @@ import Image from "next/image";
 import Link from "next/link";
 
 export default async function Home() {
-  const prices = await stripe.prices.list({
-    product: process.env.NEXT_PLURA_PRODUCT_ID,
-    active: true,
-  });
+  let prices: { data: any[] } = { data: [] };
+  if (process.env.STRIPE_SECRET_KEY) {
+    try {
+      prices = await stripe.prices.list({
+        product: process.env.NEXT_PLURA_PRODUCT_ID,
+        active: true,
+      });
+    } catch (error) {
+      console.warn("Failed to fetch Stripe prices:", error);
+    }
+  }
 
   return (
     <>
