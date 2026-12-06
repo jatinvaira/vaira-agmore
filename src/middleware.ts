@@ -7,21 +7,26 @@ export default authMiddleware({
   async afterAuth(auth, req) {
     const url = req.nextUrl;
     const searchParams = url.searchParams.toString();
-    const hostname = req.headers.get("host"); // Correct way to get the host header
+    const hostname = req.headers.get("host") || "";
+    const publicDomain = (process.env.NEXT_PUBLIC_DOMAIN || "")
+      .replace(/^https?:\/\//, "")
+      .replace(/\/$/, "");
 
-    // Construct the path with search parameters
     const pathWithSearchParams =
-      url.pathname + (searchParams.length > 0 ? "?" + searchParams : "");
+      url.pathname + (searchParams.length > 0 ? `?${searchParams}` : "");
 
-    // Check for a custom subdomain
-    const customSubDomain =
-      hostname && process.env.NEXT_PUBLIC_DOMAIN
-        ? hostname.split(process.env.NEXT_PUBLIC_DOMAIN).filter(Boolean)[0]
-        : null;
+    const isSubdomain =
+      Boolean(publicDomain) &&
+      hostname !== publicDomain &&
+      hostname.endsWith(`.${publicDomain}`);
+
+    const customSubDomain = isSubdomain
+      ? hostname.slice(0, -(publicDomain.length + 1))
+      : null;
 
     if (customSubDomain) {
       return NextResponse.rewrite(
-        new URL("/" + customSubDomain + pathWithSearchParams, req.url)
+        new URL(`/${customSubDomain}${pathWithSearchParams}`, req.url)
       );
     }
 
@@ -30,11 +35,7 @@ export default authMiddleware({
       return NextResponse.redirect(new URL("/agency/sign-in", req.url));
     }
 
-    // Rewrite root and site path if host matches the public domain
-    if (
-      (url.pathname === "/" || url.pathname === "/site") &&
-      hostname === process.env.NEXT_PUBLIC_DOMAIN
-    ) {
+    if (url.pathname === "/" || url.pathname === "/site") {
       return NextResponse.rewrite(new URL("/site", req.url));
     }
 
